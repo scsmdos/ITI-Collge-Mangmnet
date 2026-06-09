@@ -17,6 +17,15 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // 0. Seed Admin User
+        if (!\App\Models\User::where('email', 'mkiti@gmail.com')->exists()) {
+            \App\Models\User::create([
+                'name' => 'MK ITI Admin',
+                'email' => 'mkiti@gmail.com',
+                'password' => \Illuminate\Support\Facades\Hash::make('123456'),
+            ]);
+        }
+
         // 1. Seed Trades
         $trades = [
             [
@@ -105,17 +114,34 @@ class DatabaseSeeder extends Seeder
             $studentModels[] = Student::create($studentData);
         }
 
-        // 4. Seed Attendances (for the last 5 days)
-        $statuses = ['Present', 'Present', 'Present', 'Absent', 'Leave'];
-        for ($i = 0; $i < 5; $i++) {
-            $date = Carbon::now()->subDays($i)->format('Y-m-d');
+        // 4. Seed Attendances (for the last 30 days)
+        $statuses = ['Present', 'Present', 'Present', 'Present', 'Present', 'Absent', 'Leave'];
+        $remarksList = [
+            'Absent' => ['Sick leave', 'Family event', 'Out of town', 'Personal work', 'Unexcused'],
+            'Leave' => ['Medical leave approved', 'Prior permission', 'Sister\'s wedding', 'Official duty']
+        ];
+        for ($i = 0; $i < 30; $i++) {
+            $carbonDate = Carbon::now()->subDays($i);
+            if ($carbonDate->isSunday()) {
+                continue;
+            }
+            $date = $carbonDate->format('Y-m-d');
             foreach ($studentModels as $student) {
                 // Random status (weighted towards Present)
-                $status = $statuses[array_rand([0, 0, 0, 1, 2])];
+                $status = $statuses[array_rand($statuses)];
+                
+                $remarks = null;
+                if ($status === 'Absent' && rand(1, 10) <= 6) {
+                    $remarks = $remarksList['Absent'][array_rand($remarksList['Absent'])];
+                } elseif ($status === 'Leave') {
+                    $remarks = $remarksList['Leave'][array_rand($remarksList['Leave'])];
+                }
+
                 Attendance::create([
                     'student_id' => $student->id,
                     'date' => $date,
                     'status' => $status,
+                    'remarks' => $remarks,
                 ]);
             }
         }

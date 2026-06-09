@@ -17,6 +17,7 @@ use App\Models\Payroll;
 use App\Models\Admission;
 use App\Models\Notice;
 use App\Models\Certificate;
+use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
 
 class ItiCollegeController extends Controller
@@ -125,12 +126,31 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Delete a trade course
+     */
+    public function deleteTrade($id)
+    {
+        try {
+            $trade = Trade::findOrFail($id);
+            // Check if there are active students enrolled in this trade
+            $activeStudentsCount = Student::where('trade_id', $id)->where('status', 'Active')->count();
+            if ($activeStudentsCount > 0) {
+                return response()->json(['success' => false, 'error' => "Cannot delete trade. There are {$activeStudentsCount} active students enrolled."], 400);
+            }
+            $trade->delete();
+            return response()->json(['success' => true, 'message' => 'Trade deleted successfully!']);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve all students
      */
     public function getStudents()
     {
         try {
-            $students = Student::with('trade')->orderBy('name', 'asc')->get();
+            $students = Student::with(['trade', 'marks', 'fees', 'placements', 'attendances'])->orderBy('name', 'asc')->get();
             return response()->json(['success' => true, 'students' => $students]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
@@ -146,12 +166,28 @@ class ItiCollegeController extends Controller
             $validated = $request->validate([
                 'roll_no' => 'required|string|max:100|unique:iti_students,roll_no',
                 'name' => 'required|string|max:255',
+                'father_name' => 'nullable|string|max:255',
+                'mother_name' => 'nullable|string|max:255',
+                'dob' => 'nullable|date_format:Y-m-d',
+                'gender' => 'nullable|string|max:50',
+                'category' => 'nullable|string|max:50',
+                'aadhar_no' => 'nullable|string|max:50',
+                'qualification' => 'nullable|string|max:255',
+                'address' => 'nullable|string',
                 'email' => 'nullable|email|max:255',
                 'phone' => 'nullable|string|max:20',
                 'trade_id' => 'required|exists:iti_trades,id',
                 'batch_year' => 'required|string|max:50',
                 'status' => 'required|string|in:Active,Completed,Dropout',
+                'profile_photo' => 'nullable|image|max:2048',
             ]);
+
+            if ($request->hasFile('profile_photo')) {
+                $file = $request->file('profile_photo');
+                $filename = time() . '_' . $file->getClientOriginalName();
+                $path = $file->storeAs('student_photos', $filename, 'public');
+                $validated['profile_photo'] = '/storage/' . $path;
+            }
 
             $student = Student::create($validated);
             
@@ -170,7 +206,7 @@ class ItiCollegeController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Student enrolled successfully!',
-                'student' => Student::with('trade')->find($student->id)
+                'student' => Student::with(['trade', 'marks', 'fees', 'placements', 'attendances'])->find($student->id)
             ], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
@@ -178,6 +214,85 @@ class ItiCollegeController extends Controller
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
     }
+
+    /**
+     * Update an existing student's details
+     */
+    public function updateStudent(Request $request, $id)
+    {
+        try {
+            $student = Student::findOrFail($id);
+            
+            $validated = $request->validate([
+                'roll_no' => 'required|string|max:100|unique:iti_students,roll_no,' . $id,
+                'name' => 'required|string|max:255',
+                'father_name' => 'nullable|string|max:255',
+                'mother_name' => 'nullable|string|max:255',
+                'dob' => 'nullable|date_format:Y-m-d',
+                'gender' => 'nullable|string|max:50',
+                'category' => 'nullable|string|max:50',
+                'aadhar_no' => 'nullable|string|max:50',
+                'qualification' => 'nullable|string|max:255',
+                'address' => 'nullable|string',
+                'email' => 'nullable|email|max:255',
+                'phone' => 'nullable|string|max:20',
+                'trade_id' => 'required|exists:iti_trades,id',
+                'batch_year' => 'required|string|max:50',
+                'status' => 'required|string|in:Active,Completed,Dropout',
+                'profile_photo' => 'nullable|image|max:2048',
+            ]);
+
+            if ($request->hasFile('profile_photo')) {
+                // Delete old photo if exists
+                if ($student->profile_photo) {
+                    $oldPath = str_replace('/storage/', '', $student->profile_photo);
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPath);
+                }
+                $file = $request->file('profile_photo');
+                $filename = time() . '_' . $file->getClientOriginalName();
+                $path = $file->storeAs('student_photos', $filename, 'public');
+                $validated['profile_photo'] = '/storage/' . $path;
+            }
+
+            $student->update($validated);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Student records updated successfully!',
+                'student' => Student::with(['trade', 'marks', 'fees', 'placements', 'attendances'])->find($student->id)
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete a student
+     */
+    public function deleteStudent($id)
+    {
+        try {
+            $student = Student::findOrFail($id);
+            
+            // Delete associated records first to preserve database integrity
+            Mark::where('student_id', $student->id)->delete();
+            Attendance::where('student_id', $student->id)->delete();
+            Fee::where('student_id', $student->id)->delete();
+            Placement::where('student_id', $student->id)->delete();
+            
+            $student->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Student profile deleted successfully!'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
 
     /**
      * Retrieve all instructors
@@ -219,6 +334,54 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Update an existing instructor
+     */
+    public function updateInstructor(Request $request, $id)
+    {
+        try {
+            $instructor = Instructor::findOrFail($id);
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'email' => 'nullable|email|max:255',
+                'phone' => 'nullable|string|max:20',
+                'trade_id' => 'required|exists:iti_trades,id',
+            ]);
+
+            $instructor->update($validated);
+            return response()->json([
+                'success' => true,
+                'message' => 'Instructor details updated successfully!',
+                'instructor' => Instructor::with('trade')->find($instructor->id)
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Instructor not found.'], 404);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete an instructor
+     */
+    public function deleteInstructor($id)
+    {
+        try {
+            $instructor = Instructor::findOrFail($id);
+            $instructor->delete();
+            return response()->json([
+                'success' => true,
+                'message' => 'Instructor removed successfully!'
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Instructor not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve attendance roll sheet for a specific trade and date
      */
     public function getAttendanceSheet(Request $request)
@@ -238,19 +401,41 @@ class ItiCollegeController extends Controller
                 ->orderBy('name', 'asc')
                 ->get();
 
+            $studentIds = $students->pluck('id');
+
             // Find existing attendance logs for this date
-            $attendanceLogs = Attendance::whereIn('student_id', $students->pluck('id'))
+            $attendanceLogs = Attendance::whereIn('student_id', $studentIds)
                 ->where('date', $date)
                 ->get()
                 ->keyBy('student_id');
 
-            $sheet = $students->map(function ($student) use ($attendanceLogs) {
+            // Calculate overall historic attendance rates in bulk to avoid N+1 queries
+            $historicCounts = Attendance::whereIn('student_id', $studentIds)
+                ->select('student_id', 
+                    DB::raw('count(*) as total_days'),
+                    DB::raw('sum(case when status = "Present" then 1 else 0 end) as present_days')
+                )
+                ->groupBy('student_id')
+                ->get()
+                ->keyBy('student_id');
+
+            $sheet = $students->map(function ($student) use ($attendanceLogs, $historicCounts) {
+                $historic = $historicCounts->get($student->id);
+                $totalDays = $historic ? (int) $historic->total_days : 0;
+                $presentDays = $historic ? (int) $historic->present_days : 0;
+                $historicRate = $totalDays > 0 ? round(($presentDays / $totalDays) * 100, 1) : 100.0; // Default to 100% if no history
+
                 return [
                     'student_id' => $student->id,
                     'roll_no' => $student->roll_no,
                     'name' => $student->name,
+                    'profile_photo' => $student->profile_photo,
+                    'phone' => $student->phone,
+                    'email' => $student->email,
                     'attendance_id' => $attendanceLogs->has($student->id) ? $attendanceLogs[$student->id]->id : null,
-                    'status' => $attendanceLogs->has($student->id) ? $attendanceLogs[$student->id]->status : 'Unmarked'
+                    'status' => $attendanceLogs->has($student->id) ? $attendanceLogs[$student->id]->status : 'Unmarked',
+                    'remarks' => $attendanceLogs->has($student->id) ? $attendanceLogs[$student->id]->remarks : null,
+                    'historic_attendance_rate' => $historicRate
                 ];
             });
 
@@ -259,6 +444,7 @@ class ItiCollegeController extends Controller
                 'sheet' => $sheet
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Attendance API Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
     }
@@ -273,7 +459,8 @@ class ItiCollegeController extends Controller
                 'date' => 'required|date_format:Y-m-d',
                 'records' => 'required|array',
                 'records.*.student_id' => 'required|exists:iti_students,id',
-                'records.*.status' => 'required|string|in:Present,Absent,Leave'
+                'records.*.status' => 'required|string|in:Present,Absent,Leave',
+                'records.*.remarks' => 'nullable|string|max:255'
             ]);
 
             $date = $validated['date'];
@@ -287,7 +474,8 @@ class ItiCollegeController extends Controller
                         'date' => $date
                     ],
                     [
-                        'status' => $record['status']
+                        'status' => $record['status'],
+                        'remarks' => $record['remarks'] ?? null
                     ]
                 );
             }
@@ -302,6 +490,97 @@ class ItiCollegeController extends Controller
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Retrieve monthly attendance report for a trade course
+     */
+    public function getMonthlyAttendanceReport(Request $request)
+    {
+        try {
+            $request->validate([
+                'trade_id' => 'required|exists:iti_trades,id',
+                'month' => 'required|integer|between:1,12',
+                'year' => 'required|integer|min:2020|max:2050'
+            ]);
+
+            $tradeId = $request->query('trade_id');
+            $month = $request->query('month');
+            $year = $request->query('year');
+
+            // Find all active students in that trade
+            $students = Student::where('trade_id', $tradeId)
+                ->where('status', 'Active')
+                ->orderBy('name', 'asc')
+                ->get();
+
+            $studentIds = $students->pluck('id');
+
+            // Query all attendance records for these students in this month/year
+            $records = Attendance::whereIn('student_id', $studentIds)
+                ->whereYear('date', $year)
+                ->whereMonth('date', $month)
+                ->get()
+                ->groupBy('student_id');
+
+            $report = $students->map(function ($student) use ($records) {
+                $studentRecords = $records->get($student->id) ?: collect();
+                
+                $present = $studentRecords->where('status', 'Present')->count();
+                $absent = $studentRecords->where('status', 'Absent')->count();
+                $leave = $studentRecords->where('status', 'Leave')->count();
+                $total = $present + $absent + $leave;
+                
+                $percentage = $total > 0 ? round(($present / $total) * 100, 1) : 0.0;
+
+                // Build calendar day-by-day status map for this student
+                $dailyStatuses = [];
+                foreach ($studentRecords as $rec) {
+                    $day = (int) date('d', strtotime($rec->date));
+                    $dailyStatuses[$day] = [
+                        'status' => $rec->status,
+                        'remarks' => $rec->remarks
+                    ];
+                }
+
+                return [
+                    'student_id' => $student->id,
+                    'roll_no' => $student->roll_no,
+                    'name' => $student->name,
+                    'profile_photo' => $student->profile_photo,
+                    'present' => $present,
+                    'absent' => $absent,
+                    'leave' => $leave,
+                    'total_days' => $total,
+                    'attendance_percentage' => $percentage,
+                    'daily_statuses' => (object) $dailyStatuses
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'report' => $report
+            ]);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Monthly Attendance API Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete an attendance record
+     */
+    public function deleteAttendance($id)
+    {
+        try {
+            $attendance = Attendance::findOrFail($id);
+            $attendance->delete();
+            return response()->json(['success' => true, 'message' => 'Attendance record deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Attendance record not found.'], 404);
+        } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
     }
@@ -377,6 +656,22 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Delete a student mark record
+     */
+    public function deleteMark($id)
+    {
+        try {
+            $mark = Mark::findOrFail($id);
+            $mark->delete();
+            return response()->json(['success' => true, 'message' => 'Student mark deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Mark record not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve student fee records
      */
     public function getFees()
@@ -434,6 +729,22 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Delete a fee record
+     */
+    public function deleteFee($id)
+    {
+        try {
+            $fee = Fee::findOrFail($id);
+            $fee->delete();
+            return response()->json(['success' => true, 'message' => 'Fee record deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Fee record not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve placement / apprentice records
      */
     public function getPlacements()
@@ -479,6 +790,22 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Delete a placement record
+     */
+    public function deletePlacement($id)
+    {
+        try {
+            $placement = Placement::findOrFail($id);
+            $placement->delete();
+            return response()->json(['success' => true, 'message' => 'Placement record deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Placement record not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve all inventories
      */
     public function getInventories()
@@ -517,6 +844,22 @@ class ItiCollegeController extends Controller
             ], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete an inventory item
+     */
+    public function deleteInventory($id)
+    {
+        try {
+            $inventory = Inventory::findOrFail($id);
+            $inventory->delete();
+            return response()->json(['success' => true, 'message' => 'Inventory tool deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Inventory record not found.'], 404);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
@@ -570,6 +913,25 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Delete a schedule
+     */
+    public function deleteSchedule($id)
+    {
+        try {
+            $schedule = Schedule::findOrFail($id);
+            $schedule->delete();
+            return response()->json([
+                'success' => true,
+                'message' => 'Schedule removed successfully!'
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Schedule not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve all library books
      */
     public function getLibraryBooks()
@@ -610,6 +972,22 @@ class ItiCollegeController extends Controller
             return response()->json(['success' => true, 'message' => 'Book registered successfully!', 'book' => $book], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete a library book
+     */
+    public function deleteLibraryBook($id)
+    {
+        try {
+            $book = LibraryBook::findOrFail($id);
+            $book->delete();
+            return response()->json(['success' => true, 'message' => 'Library book deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Library book not found.'], 404);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
@@ -657,6 +1035,22 @@ class ItiCollegeController extends Controller
             return response()->json(['success' => true, 'message' => 'Payroll recorded successfully!', 'payroll' => $payroll], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete a payroll record
+     */
+    public function deletePayroll($id)
+    {
+        try {
+            $payroll = Payroll::findOrFail($id);
+            $payroll->delete();
+            return response()->json(['success' => true, 'message' => 'Payroll record deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Payroll record not found.'], 404);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
@@ -712,6 +1106,22 @@ class ItiCollegeController extends Controller
     }
 
     /**
+     * Delete an admission record
+     */
+    public function deleteAdmission($id)
+    {
+        try {
+            $admission = Admission::findOrFail($id);
+            $admission->delete();
+            return response()->json(['success' => true, 'message' => 'Admission record deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Admission record not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Retrieve all notices
      */
     public function getNotices()
@@ -747,6 +1157,22 @@ class ItiCollegeController extends Controller
             return response()->json(['success' => true, 'message' => 'Notice posted successfully!', 'notice' => $notice], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete a notice
+     */
+    public function deleteNotice($id)
+    {
+        try {
+            $notice = Notice::findOrFail($id);
+            $notice->delete();
+            return response()->json(['success' => true, 'message' => 'Notice deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Notice not found.'], 404);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
@@ -792,6 +1218,55 @@ class ItiCollegeController extends Controller
             return response()->json(['success' => true, 'message' => 'Certificate request recorded successfully!', 'certificate' => $certificate], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['success' => false, 'error' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Delete a certificate record
+     */
+    public function deleteCertificate($id)
+    {
+        try {
+            $certificate = Certificate::findOrFail($id);
+            $certificate->delete();
+            return response()->json(['success' => true, 'message' => 'Certificate record deleted successfully!']);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'error' => 'Certificate record not found.'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Get all settings as key-value pairs
+     */
+    public function getSettings()
+    {
+        try {
+            $settings = Setting::all()->pluck('value', 'key');
+            return response()->json(['success' => true, 'settings' => $settings]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Update settings
+     */
+    public function updateSettings(Request $request)
+    {
+        try {
+            $data = $request->all();
+            foreach ($data as $key => $value) {
+                Setting::updateOrCreate(
+                    ['key' => $key],
+                    ['value' => is_array($value) ? json_encode($value) : $value]
+                );
+            }
+            $settings = Setting::all()->pluck('value', 'key');
+            return response()->json(['success' => true, 'message' => 'Settings updated successfully!', 'settings' => $settings]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }

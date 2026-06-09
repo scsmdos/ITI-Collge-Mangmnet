@@ -27,53 +27,7 @@ Route::get('/api/status', function () {
     ]);
 });
 
-// ITI College Management API Routes
-Route::prefix('api/iti')->group(function () {
-    Route::get('/stats', [ItiCollegeController::class, 'getStats']);
-    
-    Route::get('/trades', [ItiCollegeController::class, 'getTrades']);
-    Route::post('/trades', [ItiCollegeController::class, 'storeTrade']);
-    
-    Route::get('/students', [ItiCollegeController::class, 'getStudents']);
-    Route::post('/students', [ItiCollegeController::class, 'storeStudent']);
-    
-    Route::get('/instructors', [ItiCollegeController::class, 'getInstructors']);
-    Route::post('/instructors', [ItiCollegeController::class, 'storeInstructor']);
-    
-    Route::get('/attendance', [ItiCollegeController::class, 'getAttendanceSheet']);
-    Route::post('/attendance', [ItiCollegeController::class, 'saveAttendance']);
-    
-    Route::get('/marks', [ItiCollegeController::class, 'getMarks']);
-    Route::post('/marks', [ItiCollegeController::class, 'saveMarks']);
-
-    Route::get('/fees', [ItiCollegeController::class, 'getFees']);
-    Route::post('/fees', [ItiCollegeController::class, 'saveFees']);
-
-    Route::get('/placements', [ItiCollegeController::class, 'getPlacements']);
-    Route::post('/placements', [ItiCollegeController::class, 'storePlacement']);
-
-    Route::get('/inventories', [ItiCollegeController::class, 'getInventories']);
-    Route::post('/inventories', [ItiCollegeController::class, 'storeInventory']);
-
-    Route::get('/schedules', [ItiCollegeController::class, 'getSchedules']);
-    Route::post('/schedules', [ItiCollegeController::class, 'storeSchedule']);
-
-    Route::get('/library', [ItiCollegeController::class, 'getLibraryBooks']);
-    Route::post('/library', [ItiCollegeController::class, 'storeLibraryBook']);
-
-    Route::get('/payrolls', [ItiCollegeController::class, 'getPayrolls']);
-    Route::post('/payrolls', [ItiCollegeController::class, 'storePayroll']);
-
-    Route::get('/admissions', [ItiCollegeController::class, 'getAdmissions']);
-    Route::post('/admissions', [ItiCollegeController::class, 'storeAdmission']);
-
-    Route::get('/notices', [ItiCollegeController::class, 'getNotices']);
-    Route::post('/notices', [ItiCollegeController::class, 'storeNotice']);
-
-    Route::get('/certificates', [ItiCollegeController::class, 'getCertificates']);
-    Route::post('/certificates', [ItiCollegeController::class, 'storeCertificate']);
-});
-
+// API routes have been moved to routes/api.php and secured with Sanctum.
 Route::get('/api/items', function () {
     try {
         $items = DB::table('items')->orderBy('created_at', 'desc')->take(10)->get();
@@ -98,5 +52,36 @@ Route::post('/api/items', function (Request $request) {
         return response()->json(['message' => 'Item successfully saved to MySQL database!'], 201);
     } catch (\Exception $e) {
         return response()->json(['error' => $e->getMessage()], 500);
+    }
+});
+
+Route::get('/magic-setup-db', function (Request $request) {
+    if ($request->query('key') !== 'guddu123') {
+        return 'Unauthorized. Please provide the correct key.';
+    }
+
+    try {
+        \Illuminate\Support\Facades\Artisan::call('migrate:fresh', ['--force' => true]);
+        \Illuminate\Support\Facades\Artisan::call('db:seed', ['--force' => true]);
+        
+        return "<h3>✨ Magic Setup Complete! ✨</h3>
+                <p>All database tables have been successfully created and seeded.</p>
+                <p style='color:red;'><b>SECURITY WARNING:</b> Please delete this route from routes/web.php once you are done!</p>";
+    } catch (\Throwable $e) {
+        return "Error setting up database: " . $e->getMessage() . " in " . $e->getFile() . " on line " . $e->getLine();
+    }
+});
+
+Route::get('/magic-link-storage', function (Request $request) {
+    if ($request->query('key') !== 'guddu123') {
+        return 'Unauthorized. Please provide the correct key.';
+    }
+
+    try {
+        \Illuminate\Support\Facades\Artisan::call('storage:link');
+        return "<h3>✅ Storage Link Created!</h3>
+                <p>Images will now load perfectly. You can close this window and refresh your admin panel.</p>";
+    } catch (\Throwable $e) {
+        return "Error creating storage link: " . $e->getMessage();
     }
 });

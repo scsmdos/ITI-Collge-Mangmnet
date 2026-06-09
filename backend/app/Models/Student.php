@@ -10,7 +10,11 @@ class Student extends Model
 {
     protected $table = 'iti_students';
 
-    protected $fillable = ['roll_no', 'name', 'email', 'phone', 'trade_id', 'batch_year', 'status'];
+    protected $fillable = [
+        'roll_no', 'name', 'father_name', 'mother_name', 'dob', 'gender',
+        'category', 'aadhar_no', 'qualification', 'address', 'email', 'phone',
+        'trade_id', 'batch_year', 'status', 'profile_photo'
+    ];
 
     public function trade(): BelongsTo
     {

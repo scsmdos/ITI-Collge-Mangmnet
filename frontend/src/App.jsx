@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Toaster, toast } from 'react-hot-toast'
 import DashboardOverview from './components/DashboardOverview'
 import StudentManager from './components/StudentManager'
 import TradeManager from './components/TradeManager'
@@ -13,9 +14,11 @@ import PayrollManager from './components/PayrollManager'
 import AdmissionManager from './components/AdmissionManager'
 import NoticeBoardManager from './components/NoticeBoardManager'
 import CertificateManager from './components/CertificateManager'
+import SettingsManager from './components/SettingsManager'
+import Login from './components/Login'
 import logoImg from './assets/logo.jpeg'
 
-const API_BASE_URL = 'http://127.0.0.1:8000'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard')
@@ -23,6 +26,11 @@ function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passForm, setPassForm] = useState({ old_password: '', new_password: '', confirm_password: '' });
+  const [passLoading, setPassLoading] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('iti_token'))
 
   // Connection diagnostic state
   const [connectionStatus, setConnectionStatus] = useState({
@@ -49,15 +57,14 @@ function App() {
   const [admissions, setAdmissions] = useState([])
   const [notices, setNotices] = useState([])
   const [certificates, setCertificates] = useState([])
+  const [globalSettings, setGlobalSettings] = useState({})
 
   // Global UI Alert states
-  const [alertError, setAlertError] = useState('')
-  const [alertSuccess, setAlertSuccess] = useState('')
 
   // Verify connection to Laravel API
   const checkConnection = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/status`)
+      const res = await apiFetch(`${API_BASE_URL}/api/status`)
       const data = await res.json()
       if (data.status === 'success') {
         setConnectionStatus({
@@ -82,14 +89,66 @@ function App() {
     }
   }
 
+
+  const apiFetch = async (url, options = {}) => {
+    const token = localStorage.getItem('iti_token');
+    let headers = {
+      'Accept': 'application/json',
+      ...options.headers,
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    };
+    
+    // Only set default Content-Type to json if we are NOT sending FormData
+    if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    // If options.headers explicitly passed 'Content-Type': null (to remove it), clean it up
+    if (headers['Content-Type'] === null) {
+      delete headers['Content-Type'];
+    }
+
+    try {
+      const response = await fetch(url, { ...options, headers });
+      
+      if (response.status === 401) {
+        setIsAuthenticated(false);
+        localStorage.removeItem('iti_token');
+        localStorage.removeItem('iti_user');
+        toast.error('Session expired. Please login again.');
+        return response;
+      }
+
+      if (!response.ok && response.status !== 422) {
+        // Log unexpected errors
+        console.error(`API Error: [${response.status}] ${url}`);
+        // Optionally toast generic error if not handled by individual actions
+      }
+      
+      return response;
+    } catch (error) {
+      console.error('Network failure:', error);
+      toast.error('Network connection failed. Check your internet or server.');
+      throw error;
+    }
+  };
+
   // Load all core data from APIs
   const loadCoreData = async () => {
     const isConnected = await checkConnection()
     if (!isConnected) return
 
     try {
+      
+      // Fetch Settings
+      const settingsRes = await apiFetch(`${API_BASE_URL}/api/iti/settings`)
+      const settingsData = await settingsRes.json()
+      if (settingsData.success) {
+        setGlobalSettings(settingsData.settings)
+      }
+
       // Fetch Dashboard statistics
-      const statsRes = await fetch(`${API_BASE_URL}/api/iti/stats`)
+      const statsRes = await apiFetch(`${API_BASE_URL}/api/iti/stats`)
       const statsData = await statsRes.json()
       if (statsData.success) {
         setStats(statsData.stats)
@@ -97,97 +156,97 @@ function App() {
       }
 
       // Fetch Trades
-      const tradesRes = await fetch(`${API_BASE_URL}/api/iti/trades`)
+      const tradesRes = await apiFetch(`${API_BASE_URL}/api/iti/trades`)
       const tradesData = await tradesRes.json()
       if (tradesData.success) {
         setTrades(tradesData.trades)
       }
 
       // Fetch Students
-      const studentsRes = await fetch(`${API_BASE_URL}/api/iti/students`)
+      const studentsRes = await apiFetch(`${API_BASE_URL}/api/iti/students`)
       const studentsData = await studentsRes.json()
       if (studentsData.success) {
         setStudents(studentsData.students)
       }
 
       // Fetch Instructors
-      const instRes = await fetch(`${API_BASE_URL}/api/iti/instructors`)
+      const instRes = await apiFetch(`${API_BASE_URL}/api/iti/instructors`)
       const instData = await instRes.json()
       if (instData.success) {
         setInstructors(instData.instructors)
       }
 
       // Fetch Marks
-      const marksRes = await fetch(`${API_BASE_URL}/api/iti/marks`)
+      const marksRes = await apiFetch(`${API_BASE_URL}/api/iti/marks`)
       const marksData = await marksRes.json()
       if (marksData.success) {
         setStudentsMarks(marksData.students_marks)
       }
 
       // Fetch Fees
-      const feesRes = await fetch(`${API_BASE_URL}/api/iti/fees`)
+      const feesRes = await apiFetch(`${API_BASE_URL}/api/iti/fees`)
       const feesData = await feesRes.json()
       if (feesData.success) {
         setFees(feesData.fees)
       }
 
       // Fetch Placements
-      const plcRes = await fetch(`${API_BASE_URL}/api/iti/placements`)
+      const plcRes = await apiFetch(`${API_BASE_URL}/api/iti/placements`)
       const plcData = await plcRes.json()
       if (plcData.success) {
         setPlacements(plcData.placements)
       }
 
       // Fetch Inventories
-      const invRes = await fetch(`${API_BASE_URL}/api/iti/inventories`)
+      const invRes = await apiFetch(`${API_BASE_URL}/api/iti/inventories`)
       const invData = await invRes.json()
       if (invData.success) {
         setInventories(invData.inventories)
       }
 
       // Fetch Schedules
-      const schedRes = await fetch(`${API_BASE_URL}/api/iti/schedules`)
+      const schedRes = await apiFetch(`${API_BASE_URL}/api/iti/schedules`)
       const schedData = await schedRes.json()
       if (schedData.success) {
         setSchedules(schedData.schedules)
       }
 
       // Fetch Library Books
-      const libRes = await fetch(`${API_BASE_URL}/api/iti/library`)
+      const libRes = await apiFetch(`${API_BASE_URL}/api/iti/library`)
       const libData = await libRes.json()
       if (libData.success) {
         setLibraryBooks(libData.books)
       }
 
       // Fetch Payrolls
-      const payRes = await fetch(`${API_BASE_URL}/api/iti/payrolls`)
+      const payRes = await apiFetch(`${API_BASE_URL}/api/iti/payrolls`)
       const payData = await payRes.json()
       if (payData.success) {
         setPayrolls(payData.payrolls)
       }
 
       // Fetch Admissions
-      const admRes = await fetch(`${API_BASE_URL}/api/iti/admissions`)
+      const admRes = await apiFetch(`${API_BASE_URL}/api/iti/admissions`)
       const admData = await admRes.json()
       if (admData.success) {
         setAdmissions(admData.admissions)
       }
 
       // Fetch Notices
-      const notRes = await fetch(`${API_BASE_URL}/api/iti/notices`)
+      const notRes = await apiFetch(`${API_BASE_URL}/api/iti/notices`)
       const notData = await notRes.json()
       if (notData.success) {
         setNotices(notData.notices)
       }
 
       // Fetch Certificates
-      const certRes = await fetch(`${API_BASE_URL}/api/iti/certificates`)
+      const certRes = await apiFetch(`${API_BASE_URL}/api/iti/certificates`)
       const certData = await certRes.json()
       if (certData.success) {
         setCertificates(certData.certificates)
       }
     } catch (err) {
-      setAlertError('Failed to refresh data from server.')
+      toast.error('Failed to refresh data from server.')
     }
   }
 
@@ -208,19 +267,105 @@ function App() {
   }, [])
 
 
+
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    if (passForm.new_password !== passForm.confirm_password) {
+      toast.error("New passwords don't match!");
+      return;
+    }
+    if (passForm.new_password.length < 6) {
+      toast.error("New password must be at least 6 characters.");
+      return;
+    }
+    setPassLoading(true);
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_password: passForm.old_password, new_password: passForm.new_password })
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Password changed successfully!");
+        setShowPasswordModal(false);
+        setPassForm({ old_password: '', new_password: '', confirm_password: '' });
+      } else {
+        toast.error(data.message || "Failed to change password.");
+      }
+    } catch (err) {
+      toast.error("Network error. Could not change password.");
+    }
+    setPassLoading(false);
+  };
+
   // Action: Add Student (Admission)
   const handleAddStudent = async (studentPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/students`, {
+      const isFormData = studentPayload instanceof FormData
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/students`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(studentPayload)
+        headers: isFormData ? {} : { 'Content-Type': 'application/json' },
+        body: isFormData ? studentPayload : JSON.stringify(studentPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Student enrolled successfully!')
+        toast.success('Student enrolled successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
+        return true
+      }
+      if (data.error) {
+        if (typeof data.error === 'string') toast.error(data.error);
+        else Object.values(data.error).forEach(err => toast.error(err[0]));
+      }
+      return false
+    } catch (err) {
+      console.error(err)
+      return false
+    }
+  }
+
+  // Action: Update Student
+  const handleUpdateStudent = async (id, studentPayload) => {
+    try {
+      const isFormData = studentPayload instanceof FormData
+      const method = isFormData ? 'POST' : 'PUT'
+      if (isFormData) {
+        studentPayload.append('_method', 'PUT')
+      }
+
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/students/${id}`, {
+        method: method,
+        headers: isFormData ? {} : { 'Content-Type': 'application/json' },
+        body: isFormData ? studentPayload : JSON.stringify(studentPayload)
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Student profile updated successfully!')
+        loadCoreData()
+        return true
+      }
+      if (data.error) {
+        if (typeof data.error === 'string') toast.error(data.error);
+        else Object.values(data.error).forEach(err => toast.error(err[0]));
+      }
+      return false
+    } catch (err) {
+      console.error(err)
+      return false
+    }
+  }
+
+  // Action: Delete Student
+  const handleDeleteStudent = async (id) => {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/students/${id}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Student profile deleted successfully!')
+        loadCoreData()
         return true
       }
       return false
@@ -233,16 +378,15 @@ function App() {
   // Action: Add Trade Course
   const handleAddTrade = async (tradePayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/trades`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/trades`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(tradePayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('New Trade course registered!')
+        toast.success('New Trade course registered!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -255,16 +399,55 @@ function App() {
   // Action: Add Instructor
   const handleAddInstructor = async (instructorPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/instructors`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/instructors`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(instructorPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Instructor registered successfully!')
+        toast.success('Instructor registered successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
+        return true
+      }
+      return false
+    } catch (err) {
+      console.error(err)
+      return false
+    }
+  }
+
+  // Action: Update Instructor
+  const handleUpdateInstructor = async (id, instructorPayload) => {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/instructors/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(instructorPayload)
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Instructor details updated successfully!')
+        loadCoreData()
+        return true
+      }
+      return false
+    } catch (err) {
+      console.error(err)
+      return false
+    }
+  }
+
+  // Action: Delete Instructor
+  const handleDeleteInstructor = async (id) => {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/instructors/${id}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Instructor removed successfully!')
+        loadCoreData()
         return true
       }
       return false
@@ -277,16 +460,15 @@ function App() {
   // Action: Record Student marks
   const handleSaveMarks = async (marksPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/marks`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/marks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(marksPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Grades registry updated!')
+        toast.success('Grades registry updated!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -299,16 +481,15 @@ function App() {
   // Action: Save Fee Account
   const handleSaveFees = async (feePayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/fees`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/fees`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(feePayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Fee account updated successfully!')
+        toast.success('Fee account updated successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -321,16 +502,15 @@ function App() {
   // Action: Store Placement Offer
   const handleAddPlacement = async (placementPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/placements`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/placements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(placementPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Placement offer registered successfully!')
+        toast.success('Placement offer registered successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -343,16 +523,15 @@ function App() {
   // Action: Add Inventory Item
   const handleAddInventory = async (inventoryPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/inventories`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/inventories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(inventoryPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Inventory tool registered successfully!')
+        toast.success('Inventory tool registered successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -365,16 +544,15 @@ function App() {
   // Action: Add Schedule Entry
   const handleAddSchedule = async (schedulePayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/schedules`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/schedules`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(schedulePayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Schedule entry created successfully!')
+        toast.success('Schedule entry created successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -384,19 +562,39 @@ function App() {
     }
   }
 
+  // Action: Delete Schedule Entry
+  const handleDeleteSchedule = async (id) => {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/schedules/${id}`, {
+        method: 'DELETE'
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Schedule entry deleted successfully!')
+        loadCoreData()
+        return true
+      }
+      toast.error(data.error || 'Failed to delete schedule.');
+      return false
+    } catch (err) {
+      console.error(err)
+      toast.error('Network error while deleting.');
+      return false
+    }
+  }
+
   // Action: Add Library Book
   const handleAddLibraryBook = async (bookPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/library`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/library`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bookPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Book registered in library successfully!')
+        toast.success('Book registered in library successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -409,16 +607,15 @@ function App() {
   // Action: Add Payroll Slip
   const handleAddPayroll = async (payrollPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/payrolls`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/payrolls`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payrollPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Payroll recorded successfully!')
+        toast.success('Payroll recorded successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -431,16 +628,15 @@ function App() {
   // Action: Add Admission Enquiry
   const handleAddAdmission = async (admissionPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/admissions`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/admissions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(admissionPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Admission applicant registered successfully!')
+        toast.success('Admission applicant registered successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -453,16 +649,15 @@ function App() {
   // Action: Add Notice circular
   const handleAddNotice = async (noticePayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/notices`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/notices`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(noticePayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Notice posted to board successfully!')
+        toast.success('Notice posted to board successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -475,16 +670,15 @@ function App() {
   // Action: Add Certificate Request
   const handleAddCertificate = async (certPayload) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/iti/certificates`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/certificates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(certPayload)
       })
       const data = await res.json()
       if (data.success) {
-        setAlertSuccess('Certificate request saved successfully!')
+        toast.success('Certificate request saved successfully!')
         loadCoreData()
-        setTimeout(() => setAlertSuccess(''), 3000)
         return true
       }
       return false
@@ -493,6 +687,58 @@ function App() {
       return false
     }
   }
+
+  // Action: Delete Trade
+  const handleDeleteTrade = async (id) => {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/trades/${id}`, {
+        method: 'DELETE'
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Trade deleted successfully!')
+        loadCoreData()
+        return true
+      } else {
+        toast.error(data.error || 'Failed to delete trade.')
+        return false
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('An error occurred while deleting trade.')
+      return false
+    }
+  }
+
+  const createDeleteHandler = (endpoint, successMessage) => async (id) => {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/iti/${endpoint}/${id}`, {
+        method: 'DELETE'
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success(successMessage)
+        loadCoreData()
+        return true
+      }
+      toast.error(data.error || `Failed to delete from ${endpoint}.`);
+      return false
+    } catch (err) {
+      console.error(err)
+      return false
+    }
+  }
+
+  const handleDeleteFee = createDeleteHandler('fees', 'Fee record deleted successfully!');
+  const handleDeletePlacement = createDeleteHandler('placements', 'Placement record deleted successfully!');
+  const handleDeleteInventory = createDeleteHandler('inventories', 'Inventory item deleted successfully!');
+  const handleDeleteLibraryBook = createDeleteHandler('library', 'Library book deleted successfully!');
+  const handleDeletePayroll = createDeleteHandler('payrolls', 'Payroll record deleted successfully!');
+  const handleDeleteAdmission = createDeleteHandler('admissions', 'Admission record deleted successfully!');
+  const handleDeleteNotice = createDeleteHandler('notices', 'Notice deleted successfully!');
+  const handleDeleteCertificate = createDeleteHandler('certificates', 'Certificate record deleted successfully!');
+  const handleDeleteMark = createDeleteHandler('marks', 'Student mark deleted successfully!');
+  const handleDeleteAttendance = createDeleteHandler('attendance', 'Attendance record deleted successfully!');
 
   const renderActiveTab = () => {
     switch (activeTab) {
@@ -511,6 +757,8 @@ function App() {
             students={students}
             trades={trades}
             onAddStudent={handleAddStudent}
+            onUpdateStudent={handleUpdateStudent}
+            onDeleteStudent={handleDeleteStudent}
           />
         )
       case 'trades':
@@ -519,13 +767,18 @@ function App() {
             trades={trades}
             instructors={instructors}
             onAddTrade={handleAddTrade}
+            onDeleteTrade={handleDeleteTrade}
             onAddInstructor={handleAddInstructor}
+            onUpdateInstructor={handleUpdateInstructor}
+            onDeleteInstructor={handleDeleteInstructor}
           />
         )
       case 'attendance':
         return (
           <AttendanceManager
             trades={trades}
+            apiFetch={apiFetch}
+            onDeleteAttendance={handleDeleteAttendance}
           />
         )
       case 'marks':
@@ -533,6 +786,7 @@ function App() {
           <MarksManager
             studentsMarks={studentsMarks}
             onSaveMarks={handleSaveMarks}
+            onDeleteMark={handleDeleteMark}
           />
         )
       case 'fees':
@@ -541,6 +795,7 @@ function App() {
             fees={fees}
             students={students}
             onSaveFees={handleSaveFees}
+            onDeleteFee={handleDeleteFee}
           />
         )
       case 'placements':
@@ -549,6 +804,7 @@ function App() {
             placements={placements}
             students={students}
             onAddPlacement={handleAddPlacement}
+            onDeletePlacement={handleDeletePlacement}
           />
         )
       case 'inventory':
@@ -557,6 +813,7 @@ function App() {
             inventories={inventories}
             trades={trades}
             onAddInventory={handleAddInventory}
+            onDeleteInventory={handleDeleteInventory}
           />
         )
       case 'schedule':
@@ -566,6 +823,7 @@ function App() {
             trades={trades}
             instructors={instructors}
             onAddSchedule={handleAddSchedule}
+            onDeleteSchedule={handleDeleteSchedule}
           />
         )
       case 'library':
@@ -573,6 +831,7 @@ function App() {
           <LibraryManager
             libraryBooks={libraryBooks}
             onAddLibraryBook={handleAddLibraryBook}
+            onDeleteLibraryBook={handleDeleteLibraryBook}
           />
         )
       case 'payroll':
@@ -580,6 +839,7 @@ function App() {
           <PayrollManager
             payrolls={payrolls}
             onAddPayroll={handleAddPayroll}
+            onDeletePayroll={handleDeletePayroll}
           />
         )
       case 'admissions':
@@ -587,6 +847,7 @@ function App() {
           <AdmissionManager
             admissions={admissions}
             onAddAdmission={handleAddAdmission}
+            onDeleteAdmission={handleDeleteAdmission}
           />
         )
       case 'notices':
@@ -594,6 +855,7 @@ function App() {
           <NoticeBoardManager
             notices={notices}
             onAddNotice={handleAddNotice}
+            onDeleteNotice={handleDeleteNotice}
           />
         )
       case 'certificates':
@@ -601,40 +863,73 @@ function App() {
           <CertificateManager
             certificates={certificates}
             onAddCertificate={handleAddCertificate}
+            onDeleteCertificate={handleDeleteCertificate}
           />
         )
+      case 'settings':
+        return <SettingsManager apiFetch={apiFetch} apiBaseUrl={API_BASE_URL} />
       default:
         return <div>Tab not found</div>
     }
   }
 
+  // Global notifications (mock)
+  const notifications = [
+    { id: 1, text: 'New admission enquiry from Rahul', time: '10m ago' },
+    { id: 2, text: 'Electrician batch attendance pending', time: '1h ago' },
+    { id: 3, text: 'Fee collection report generated', time: '2h ago' },
+  ]
+
   return (
-    <div className="h-screen bg-slate-50 text-slate-800 font-sans flex flex-col antialiased relative selection:bg-blue-600 selection:text-white overflow-hidden">
+    <>
+      <Toaster 
+        position="top-right" 
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: '#ffffff',
+            color: '#1e293b',
+            fontSize: '12px',
+            fontWeight: 'bold',
+            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
+            borderRadius: '10px',
+            border: '1px solid #f1f5f9'
+          },
+          success: {
+            iconTheme: {
+              primary: '#10b981',
+              secondary: '#fff',
+            },
+          },
+          error: {
+            iconTheme: {
+              primary: '#f43f5e',
+              secondary: '#fff',
+            },
+          },
+        }} 
+      />
 
-      {/* Top Banner Alert System */}
-      {alertSuccess && (
-        <div className="bg-emerald-50 border-b border-emerald-200 text-emerald-800 text-xs px-6 py-2.5 text-center font-bold sticky top-0 z-50 animate-slideDown">
-          🚀 SUCCESS: {alertSuccess}
-        </div>
-      )}
-      {alertError && (
-        <div className="bg-rose-50 border-b border-rose-200 text-rose-800 text-xs px-6 py-2.5 text-center font-bold sticky top-0 z-50 animate-slideDown">
-          ⚠️ ERROR: {alertError}
-        </div>
-      )}
-
-      {/* Main Layout Grid */}
-      <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
+      {!isAuthenticated ? (
+        <Login onLogin={() => {
+          setIsAuthenticated(true);
+          toast.success('Successfully logged in! Welcome back.');
+        }} />
+      ) : (
+        <div className="h-screen bg-slate-50 text-slate-800 font-sans flex flex-col antialiased relative selection:bg-blue-600 selection:text-white overflow-hidden">
+          
+          {/* Main Layout Grid */}
+          <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
 
         {/* Sidebar Panel - Collapsible */}
         <aside className={`bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 lg:h-full transition-all duration-300 ease-in-out ${sidebarCollapsed ? 'w-[64px]' : 'w-full lg:w-60'}`}>
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
             {/* Brand Header */}
             <div className={`h-16 flex items-center border-b border-slate-200 shrink-0 transition-all duration-300 ${sidebarCollapsed ? 'justify-center' : 'justify-start px-5'}`}>
-              <img 
-                src={logoImg} 
-                alt="ITI Logo" 
-                className={`${sidebarCollapsed ? 'w-10 h-10 p-1' : 'h-10 w-auto'} object-contain transition-all duration-300 shrink-0`} 
+              <img
+                src={logoImg}
+                alt="ITI Logo"
+                className={`${sidebarCollapsed ? 'w-10 h-10 p-1' : 'h-10 w-auto'} object-contain transition-all duration-300 shrink-0`}
               />
             </div>
 
@@ -739,6 +1034,14 @@ function App() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                     )
+                  },
+                  {
+                    id: 'settings', label: 'Settings', icon: (
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                    )
                   }
                 ].map((tab) => {
                   const isActive = activeTab === tab.id
@@ -747,9 +1050,8 @@ function App() {
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
                       title={sidebarCollapsed ? tab.label : ''}
-                      className={`w-full group flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all duration-200 rounded-[3px] border-l-[3px] ${
-                        sidebarCollapsed ? 'justify-center px-0 py-3 border-l-transparent' : 'px-3 py-2.5 text-left'
-                      } ${isActive
+                      className={`w-full group flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all duration-200 rounded-[3px] border-l-[3px] ${sidebarCollapsed ? 'justify-center px-0 py-3 border-l-transparent' : 'px-3 py-2.5 text-left'
+                        } ${isActive
                           ? 'border-l-red-500 bg-blue-50/60 text-blue-700 font-extrabold'
                           : 'border-l-transparent text-slate-500 hover:border-l-red-500 hover:bg-slate-100/70 hover:text-slate-800'
                         }`}
@@ -762,7 +1064,9 @@ function App() {
                     </button>
                   )
                 })}
-              </nav>
+
+
+          </nav>
             </div>
           </div>
 
@@ -770,8 +1074,7 @@ function App() {
           <div className="p-3 border-t border-slate-100 bg-slate-50/30 shrink-0">
             <button
               onClick={() => {
-                setAlertSuccess('Logging out... Redirecting to login portal.');
-                setTimeout(() => setAlertSuccess(''), 3000);
+                toast.success('Logging out... Redirecting to login portal.');
               }}
               title={sidebarCollapsed ? 'Logout' : ''}
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold bg-red-500 hover:bg-red-600 border border-red-500 hover:border-red-600 text-white transition-all duration-200 rounded-[3px] cursor-pointer uppercase tracking-wider shadow-sm shadow-red-500/30"
@@ -849,9 +1152,8 @@ function App() {
                       <div className="px-4 py-2 border-b border-slate-100 flex justify-between items-center">
                         <span className="font-bold text-slate-800 uppercase tracking-wider">Notifications</span>
                         <span className="text-[10px] font-bold text-blue-600 cursor-pointer hover:text-blue-500" onClick={() => {
-                          setAlertSuccess('All notifications marked read.');
+                          toast.success('All notifications marked read.');
                           setIsNotificationOpen(false);
-                          setTimeout(() => setAlertSuccess(''), 3000);
                         }}>Mark all read</span>
                       </div>
 
@@ -903,8 +1205,7 @@ function App() {
                       <button
                         onClick={() => {
                           setIsProfileOpen(false);
-                          setAlertSuccess('Viewing My Profile Details...');
-                          setTimeout(() => setAlertSuccess(''), 3000);
+                          setShowProfileModal(true);
                         }}
                         className="w-full text-left px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition flex items-center gap-2 cursor-pointer font-semibold"
                       >
@@ -917,8 +1218,24 @@ function App() {
                       <button
                         onClick={() => {
                           setIsProfileOpen(false);
-                          setAlertSuccess('Logging out... Redirecting to login page.');
-                          setTimeout(() => setAlertSuccess(''), 3000);
+                          setShowPasswordModal(true);
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition flex items-center gap-2 cursor-pointer font-semibold"
+                      >
+                        <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                        </svg>
+                        Change Password
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setIsProfileOpen(false);
+                          toast.success('Logging out... Redirecting to login page.');
+                          setTimeout(() => {
+                            
+                            setIsAuthenticated(false);
+                          }, 1500);
                         }}
                         className="w-full text-left px-4 py-2.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition flex items-center gap-2 cursor-pointer border-t border-slate-100 font-bold"
                       >
@@ -936,34 +1253,7 @@ function App() {
 
           {/* Tab Content Canvas */}
           <div className="flex-grow p-5 overflow-y-auto">
-            {!connectionStatus.connected ? (
-              <div className="max-w-md mx-auto my-16 bg-white border border-slate-200 p-8 text-center space-y-6 rounded-[10px] shadow-sm">
-                <div className="w-12 h-12 rounded-[10px] bg-rose-50 border border-rose-100 text-rose-500 flex items-center justify-center font-bold text-lg mx-auto animate-bounce">
-                  ⚠️
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Backend Connection Offline</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    The ITI Software is decoupled and relies on a PHP Laravel backend API running on <code className="text-slate-700 bg-slate-100 px-1 py-0.5 rounded">http://127.0.0.1:8000</code>.
-                  </p>
-                </div>
-                <div className="p-4 bg-slate-50 border border-slate-100 text-left font-mono text-[11px] text-slate-500 rounded-[10px]">
-                  <span className="text-slate-400"># Start your backend API server:</span>
-                  <br />
-                  <span className="text-blue-600">cd</span> backend
-                  <br />
-                  <span className="text-violet-600">php</span> artisan serve
-                </div>
-                <button
-                  onClick={loadCoreData}
-                  className="px-6 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-[10px] cursor-pointer uppercase tracking-wider"
-                >
-                  Retry Connection
-                </button>
-              </div>
-            ) : (
-              renderActiveTab()
-            )}
+            {renderActiveTab()}
           </div>
 
         </div>
@@ -976,7 +1266,114 @@ function App() {
         <span>Institutional Management Suite v1.0</span>
       </footer>
 
-    </div>
+      
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white border border-slate-200 rounded-[16px] shadow-2xl max-w-sm w-full relative animate-zoom-in overflow-hidden">
+            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+              <h2 className="text-lg font-black text-slate-800">Change Password</h2>
+              <button onClick={() => setShowPasswordModal(false)} className="text-slate-400 hover:text-slate-600 transition">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <form onSubmit={handlePasswordChange} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Current Password</label>
+                <input type="password" required value={passForm.old_password} onChange={e => setPassForm({...passForm, old_password: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-[8px] focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">New Password</label>
+                <input type="password" required minLength="6" value={passForm.new_password} onChange={e => setPassForm({...passForm, new_password: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-[8px] focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Confirm New Password</label>
+                <input type="password" required minLength="6" value={passForm.confirm_password} onChange={e => setPassForm({...passForm, confirm_password: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-[8px] focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm" />
+              </div>
+              <button type="submit" disabled={passLoading} className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-[8px] transition uppercase text-xs tracking-wider disabled:opacity-70">
+                {passLoading ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Modal */}
+      {showProfileModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white border border-slate-200 rounded-[16px] shadow-2xl max-w-md w-full relative animate-zoom-in overflow-hidden">
+            
+            {/* Modal Header Cover */}
+            <div className="h-28 bg-gradient-to-r from-blue-600 to-indigo-700 relative">
+              <button 
+                onClick={() => setShowProfileModal(false)}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur text-white flex items-center justify-center transition-all cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Avatar Profile */}
+            <div className="px-6 pb-6 relative">
+              <div className="flex justify-center -mt-12 mb-4">
+                <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 p-1 shadow-xl">
+                  <div className="w-full h-full bg-white rounded-full flex items-center justify-center border-4 border-white">
+                    <span className="text-3xl font-black text-blue-600 tracking-tighter">AI</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="text-center space-y-1 mb-6">
+                <h3 className="text-xl font-black text-slate-800 tracking-tight">Admin ITI</h3>
+                <p className="text-xs font-bold text-blue-600 tracking-wider uppercase">Super Administrator</p>
+                <p className="text-[11px] text-slate-400 font-medium">admin@iti-college.edu</p>
+              </div>
+
+              {/* Stats/Details */}
+              <div className="grid grid-cols-2 gap-3 mb-6">
+                <div className="bg-slate-50 border border-slate-100 rounded-[10px] p-3 text-center">
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Joined</span>
+                  <span className="block text-sm font-black text-slate-700">Jan 2024</span>
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-[10px] p-3 text-center">
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Role Type</span>
+                  <span className="block text-sm font-black text-slate-700">Management</span>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-3">
+                <button 
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    toast.success('Password reset link sent to your email.');
+                  }}
+                  className="w-full py-2.5 px-4 rounded-[8px] border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                  </svg>
+                  Reset Password
+                </button>
+                <button 
+                  onClick={() => setShowProfileModal(false)}
+                  className="w-full py-2.5 px-4 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-slate-900/10"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+        </div>
+      )}
+    </>
   )
 }
 

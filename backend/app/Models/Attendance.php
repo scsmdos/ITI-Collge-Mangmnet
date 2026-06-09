@@ -9,7 +9,7 @@ class Attendance extends Model
 {
     protected $table = 'iti_attendances';
 
-    protected $fillable = ['student_id', 'date', 'status'];
+    protected $fillable = ['student_id', 'date', 'status', 'remarks'];
 
     public function student(): BelongsTo
     {
