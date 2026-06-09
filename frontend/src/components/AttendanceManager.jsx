@@ -36,6 +36,7 @@ export default function AttendanceManager({ trades = [], apiFetch }) {
     const today = new Date()
     return today.toISOString().split('T')[0]
   })
+  const [showMobileActions, setShowMobileActions] = useState(false)
   const [rollSheet, setRollSheet] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState('')
@@ -417,10 +418,29 @@ export default function AttendanceManager({ trades = [], apiFetch }) {
     <div className="space-y-6">
 
       {/* 1. Header Banner ("top pati") incorporating all filter selection inputs in 1 row */}
-      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-4.5 rounded-[10px] shadow-md select-none flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-4.5 rounded-[10px] shadow-md select-none flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
         
-        {/* Left Side: Filter Controls */}
-        <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto justify-start">
+        <div className="flex justify-between items-center w-full xl:w-auto xl:hidden">
+          <div className="flex flex-col">
+            <h2 className="text-sm font-black text-white uppercase tracking-wider">Attendance Register</h2>
+          </div>
+
+          {/* Mobile Action Icons */}
+          <div className="flex xl:hidden items-center gap-2">
+            <button 
+              onClick={() => setShowMobileActions(!showMobileActions)}
+              className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div className={`${showMobileActions ? 'flex' : 'hidden'} xl:flex flex-col xl:flex-row justify-between gap-4 w-full animate-fade-in`}>
+          {/* Left Side: Filter Controls */}
+          <div className="flex flex-wrap xl:flex-nowrap overflow-x-auto no-scrollbar items-center gap-3 w-full xl:w-auto justify-start">
           {activeTab === 'daily' ? (
             <>
               {/* Daily Trade Class Filter */}
@@ -579,6 +599,8 @@ export default function AttendanceManager({ trades = [], apiFetch }) {
           >
             Monthly Reports
           </button>
+        </div>
+
         </div>
 
       </div>
@@ -1278,7 +1300,7 @@ export default function AttendanceManager({ trades = [], apiFetch }) {
 
                   {/* Monthly Pagination Footer */}
                   {totalMonthlyPages > 1 && (
-                    <div className="bg-slate-50 px-4.5 py-3 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 select-none animate-fade-in text-xs">
+                    <div className="bg-slate-50 px-4.5 py-3 border-t border-slate-200 flex flex-row justify-between items-center gap-2 select-none animate-fade-in text-xs">
                       <span className="text-xs text-slate-555 font-bold">
                         Showing <span className="font-extrabold text-slate-800">{startMonthlyIndex + 1}</span> to <span className="font-extrabold text-slate-800">{endMonthlyIndex}</span> of <span className="font-extrabold text-slate-800">{totalMonthlyItems}</span> students
                       </span>
@@ -1488,8 +1510,8 @@ export default function AttendanceManager({ trades = [], apiFetch }) {
 
                     {/* Weekday headers */}
                     <div className="grid grid-cols-7 gap-1 text-center mb-1">
-                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => (
-                        <span key={d} className="text-[8px] font-black text-slate-400 uppercase tracking-wider select-none">
+                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, index) => (
+                        <span key={index} className="text-[8px] font-black text-slate-400 uppercase tracking-wider select-none">
                           {d}
                         </span>
                       ))}
@@ -1574,3 +1596,4 @@ export default function AttendanceManager({ trades = [], apiFetch }) {
     </div>
   )
 }
+

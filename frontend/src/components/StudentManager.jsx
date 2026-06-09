@@ -34,6 +34,7 @@ const getTradeBadgeStyle = (code) => {
 export default function StudentManager({ students, trades, onAddStudent, onUpdateStudent, onDeleteStudent }) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
   const [showAddForm, setShowAddForm] = useState(false)
+  const [showMobileActions, setShowMobileActions] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [tradeFilter, setTradeFilter] = useState('All')
   const [currentPage, setCurrentPage] = useState(1)
@@ -70,6 +71,32 @@ export default function StudentManager({ students, trades, onAddStudent, onUpdat
   const [activeViewTab, setActiveViewTab] = useState('overview')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [studentToDelete, setStudentToDelete] = useState(null)
+
+  const handleOpenAddForm = () => {
+    if (!showAddForm) {
+      setIsEditMode(false)
+      setEditingStudent(null)
+      setRollNo('')
+      setName('')
+      setFatherName('')
+      setMotherName('')
+      setDob('')
+      setGender('Male')
+      setCategory('General')
+      setAadharNo('')
+      setQualification('')
+      setAddress('')
+      setEmail('')
+      setPhone('')
+      setTradeId('')
+      setStatus('Active')
+      setProfilePhoto(null)
+      setProfilePhotoPreview('')
+      setFormError('')
+      setFormSuccess('')
+    }
+    setShowAddForm(!showAddForm)
+  }
 
   const handleOpenEditModal = (student) => {
     setIsEditMode(true)
@@ -578,17 +605,40 @@ export default function StudentManager({ students, trades, onAddStudent, onUpdat
     <div className="space-y-6">
       
       {/* Top action bar */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-blue-600 to-indigo-600 p-4.5 rounded-[8px] shadow-md transition-all duration-350">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-blue-600 to-indigo-600 p-4.5 rounded-[8px] shadow-md transition-all duration-350 select-none">
         
-        {/* Title & Info */}
-        <div className="flex flex-col select-none">
-          <h2 className="text-sm font-black text-white uppercase tracking-wider">Student Directory Listing</h2>
-          <p className="text-[10px] text-blue-100 font-bold opacity-85 mt-0.5">Manage student admissions and courses</p>
+        <div className="flex justify-between items-center w-full md:w-auto">
+          {/* Title & Info */}
+          <div className="flex flex-col">
+            <h2 className="text-sm font-black text-white uppercase tracking-wider">Student Directory Listing</h2>
+            <p className="text-[10px] text-blue-100 font-bold opacity-85 mt-0.5">Manage student admissions and courses</p>
+          </div>
+
+          {/* Mobile Action Icons */}
+          <div className="flex md:hidden items-center gap-2">
+            <button 
+              onClick={() => setShowMobileActions(!showMobileActions)}
+              className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </button>
+            <button 
+              onClick={handleOpenAddForm}
+              className="w-8 h-8 rounded-full bg-white text-blue-600 flex items-center justify-center shadow-md hover:bg-slate-50 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap md:flex-nowrap gap-3 items-center w-full md:w-auto justify-end">
+        {/* Search, Filter, Add Button (Collapsible on mobile) */}
+        <div className={`${showMobileActions ? 'flex' : 'hidden'} md:flex flex-col md:flex-row gap-3 items-center w-full md:w-auto md:justify-end animate-fade-in`}>
           {/* Search bar */}
-          <div className="relative flex-grow sm:flex-grow-0">
+          <div className="relative w-full sm:w-auto">
             <input
               type="text"
               placeholder="Search Roll No or Student Name..."
@@ -612,34 +662,10 @@ export default function StudentManager({ students, trades, onAddStudent, onUpdat
             </select>
           </div>
 
-          {/* New Admission Button */}
+          {/* New Admission Button (Hidden on Mobile) */}
           <button
-            onClick={() => {
-              if (!showAddForm) {
-                setIsEditMode(false)
-                setEditingStudent(null)
-                setRollNo('')
-                setName('')
-                setFatherName('')
-                setMotherName('')
-                setDob('')
-                setGender('Male')
-                setCategory('General')
-                setAadharNo('')
-                setQualification('')
-                setAddress('')
-                setEmail('')
-                setPhone('')
-                setTradeId('')
-                setStatus('Active')
-                setProfilePhoto(null)
-                setProfilePhotoPreview('')
-                setFormError('')
-                setFormSuccess('')
-              }
-              setShowAddForm(!showAddForm)
-            }}
-            className="px-5 py-2.5 text-xs font-black bg-white hover:bg-slate-100 text-blue-700 hover:text-indigo-800 rounded-[6px] flex items-center gap-2 cursor-pointer uppercase tracking-wider w-full sm:w-auto justify-center shadow-md hover:scale-[1.02] active:scale-95 transition-all duration-150 whitespace-nowrap"
+            onClick={handleOpenAddForm}
+            className="hidden md:flex px-5 py-2.5 text-xs font-black bg-white hover:bg-slate-100 text-blue-700 hover:text-indigo-800 rounded-[6px] items-center gap-2 cursor-pointer uppercase tracking-wider justify-center shadow-md hover:scale-[1.02] active:scale-95 transition-all duration-150 whitespace-nowrap"
           >
             {showAddForm ? 'Close Panel' : 'New Admission'}
           </button>
@@ -1075,7 +1101,7 @@ export default function StudentManager({ students, trades, onAddStudent, onUpdat
 
         {/* Pagination Footer */}
         {totalPages > 1 && (
-          <div className="bg-slate-50 px-6 py-4 border-t border-slate-150 flex flex-col sm:flex-row justify-between items-center gap-4 select-none">
+          <div className="bg-slate-50 px-6 py-4 border-t border-slate-150 flex flex-row justify-between items-center gap-2 select-none">
             <span className="text-xs text-slate-555 font-bold">
               Showing <span className="font-extrabold text-slate-800">{startIndex + 1}</span> to <span className="font-extrabold text-slate-800">{endIndex}</span> of <span className="font-extrabold text-slate-800">{totalItems}</span> students
             </span>
@@ -1273,3 +1299,4 @@ export default function StudentManager({ students, trades, onAddStudent, onUpdat
     </div>
   )
 }
+

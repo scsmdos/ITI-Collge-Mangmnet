@@ -82,6 +82,7 @@ const getTradeCardStyles = (code) => {
 export default function TradeManager({ trades, instructors, onAddTrade, onDeleteTrade, onAddInstructor, onUpdateInstructor, onDeleteInstructor }) {
   const [showTradeForm, setShowTradeForm] = useState(false)
   const [showInstructorForm, setShowInstructorForm] = useState(false)
+  const [showMobileActions, setShowMobileActions] = useState(false)
 
   // Trade Form State
   const [tradeName, setTradeName] = useState('')
@@ -259,11 +260,27 @@ export default function TradeManager({ trades, instructors, onAddTrade, onDelete
       
       {/* Unified Top Action Bar */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-blue-600 to-indigo-600 p-4.5 rounded-[8px] shadow-md transition-all duration-350 select-none">
-        <div className="flex flex-col">
-          <h3 className="text-sm font-black text-white uppercase tracking-wider">Academic Trades & Faculty Catalog</h3>
-          <p className="text-[10px] text-blue-100 font-bold opacity-85 mt-0.5">Government approved technical courses, durations, and assigned instructors</p>
+        
+        <div className="flex justify-between items-center w-full md:w-auto">
+          <div className="flex flex-col">
+            <h3 className="text-sm font-black text-white uppercase tracking-wider">Academic Trades & Faculty Catalog</h3>
+            <p className="text-[10px] text-blue-100 font-bold opacity-85 mt-0.5">Government approved technical courses, durations, and assigned instructors</p>
+          </div>
+
+          {/* Mobile Action Icons */}
+          <div className="flex md:hidden items-center gap-2">
+            <button 
+              onClick={() => setShowMobileActions(!showMobileActions)}
+              className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap sm:flex-nowrap gap-3 items-center w-full md:w-auto justify-end">
+
+        <div className={`${showMobileActions ? 'flex' : 'hidden'} md:flex flex-col md:flex-row gap-3 items-center w-full md:w-auto md:justify-end animate-fade-in`}>
           <button
             onClick={() => {
               setShowTradeForm(true)
@@ -441,7 +458,7 @@ export default function TradeManager({ trades, instructors, onAddTrade, onDelete
 
           {/* Pagination Footer */}
           {totalInstItems > 0 && (
-            <div className="bg-slate-50 px-4.5 py-2 border-t border-slate-150 flex flex-col sm:flex-row justify-between items-center gap-4 select-none animate-fade-in">
+            <div className="bg-slate-50 px-4.5 py-2 border-t border-slate-150 flex flex-row justify-between items-center gap-2 select-none animate-fade-in">
               <span className="text-xs text-slate-555 font-bold">
                 Showing <span className="font-extrabold text-slate-800">{startInstIndex + 1}</span> to <span className="font-extrabold text-slate-800">{endInstIndex}</span> of <span className="font-extrabold text-slate-800">{totalInstItems}</span> instructors
               </span>
@@ -789,3 +806,4 @@ export default function TradeManager({ trades, instructors, onAddTrade, onDelete
     </div>
   )
 }
+

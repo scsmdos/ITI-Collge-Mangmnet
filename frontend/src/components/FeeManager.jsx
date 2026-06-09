@@ -32,6 +32,7 @@ export default function FeeManager({ fees, students, onSaveFees, onDeleteFee }) 
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('student_name')
   const [sortDirection, setSortDirection] = useState('asc')
+  const [showMobileActions, setShowMobileActions] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const feesPerPage = 10
   
@@ -189,7 +190,7 @@ export default function FeeManager({ fees, students, onSaveFees, onDeleteFee }) 
           <div>
             {/* Header and Filter Row */}
             <div className="p-5 border-b border-slate-100 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex justify-between items-center w-full">
                 <div className="flex items-center gap-2">
                   <span className="w-1 h-3.5 bg-blue-600 rounded-full"></span>
                   <div>
@@ -197,13 +198,26 @@ export default function FeeManager({ fees, students, onSaveFees, onDeleteFee }) 
                     <p className="text-[10px] text-slate-405 mt-0.5">Manage student annual tuition accounts and tracking status</p>
                   </div>
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 font-mono bg-slate-50 border border-slate-150 px-3 py-1.5 rounded-[8px] shrink-0 w-fit">
+
+                {/* Mobile Action Icons */}
+                <div className="flex sm:hidden items-center gap-2">
+                  <button 
+                    onClick={() => setShowMobileActions(!showMobileActions)}
+                    className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200 transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="hidden sm:block text-[10px] font-bold text-slate-500 font-mono bg-slate-50 border border-slate-150 px-3 py-1.5 rounded-[8px] shrink-0 w-fit">
                   Showing {startIndex + 1}-{endIndex} of {totalFeesItems} Accounts
                 </div>
               </div>
 
               {/* Controls */}
-              <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <div className={`${showMobileActions ? 'flex' : 'hidden'} sm:flex flex-col sm:flex-row gap-3 pt-1 animate-fade-in`}>
                 
                 {/* Search Input */}
                 <div className="relative flex-1">
@@ -369,7 +383,7 @@ export default function FeeManager({ fees, students, onSaveFees, onDeleteFee }) 
 
           {/* Pagination Footer - matching curves */}
           {totalFeesItems > 0 && (
-            <div className="bg-slate-50 px-6 py-2.5 border-t border-slate-150 flex flex-col sm:flex-row justify-between items-center gap-4 select-none animate-fade-in shrink-0">
+            <div className="bg-slate-50 px-6 py-2.5 border-t border-slate-150 flex flex-row justify-between items-center gap-2 select-none animate-fade-in shrink-0">
               <span className="text-xs text-slate-555 font-bold">
                 Showing <span className="font-extrabold text-slate-800">{startIndex + 1}</span> to <span className="font-extrabold text-slate-800">{endIndex}</span> of <span className="font-extrabold text-slate-800">{totalFeesItems}</span> accounts
               </span>
@@ -507,3 +521,4 @@ export default function FeeManager({ fees, students, onSaveFees, onDeleteFee }) 
     </div>
   )
 }
+

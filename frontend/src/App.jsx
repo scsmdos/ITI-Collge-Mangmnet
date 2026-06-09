@@ -23,6 +23,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
@@ -880,6 +881,35 @@ function App() {
     { id: 3, text: 'Fee collection report generated', time: '2h ago' },
   ]
 
+  // Global search derived state
+  const searchResults = React.useMemo(() => {
+    if (!globalSearch || !globalSearch.trim()) return null;
+    const q = globalSearch.toLowerCase();
+    
+    const matchedStudents = students.filter(s => 
+      s.name?.toLowerCase().includes(q) || 
+      s.roll_no?.toLowerCase().includes(q) || 
+      s.course?.toLowerCase().includes(q)
+    ).slice(0, 4);
+    
+    const matchedTrades = trades.filter(t => 
+      t.name?.toLowerCase().includes(q) || 
+      t.code?.toLowerCase().includes(q)
+    ).slice(0, 3);
+    
+    const matchedInstructors = instructors.filter(i => 
+      i.name?.toLowerCase().includes(q) || 
+      i.employee_id?.toLowerCase().includes(q)
+    ).slice(0, 3);
+
+    return {
+      students: matchedStudents,
+      trades: matchedTrades,
+      instructors: matchedInstructors,
+      total: matchedStudents.length + matchedTrades.length + matchedInstructors.length
+    };
+  }, [globalSearch, students, trades, instructors]);
+
   return (
     <>
       <Toaster 
@@ -921,16 +951,34 @@ function App() {
           {/* Main Layout Grid */}
           <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
 
-        {/* Sidebar Panel - Collapsible */}
-        <aside className={`bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 lg:h-full transition-all duration-300 ease-in-out ${sidebarCollapsed ? 'w-[64px]' : 'w-full lg:w-60'}`}>
+        {/* Mobile Sidebar Overlay Backdrop */}
+        {mobileSidebarOpen && (
+          <div 
+            className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden backdrop-blur-sm transition-opacity"
+            onClick={() => setMobileSidebarOpen(false)}
+          ></div>
+        )}
+
+        {/* Sidebar Panel - Collapsible on Desktop, Off-canvas on Mobile */}
+        <aside className={`fixed inset-y-0 left-0 z-50 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 h-full transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-[64px]' : 'w-[280px] lg:w-60'}`}>
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
             {/* Brand Header */}
-            <div className={`h-16 flex items-center border-b border-slate-200 shrink-0 transition-all duration-300 ${sidebarCollapsed ? 'justify-center' : 'justify-start px-5'}`}>
-              <img
-                src={logoImg}
-                alt="ITI Logo"
-                className={`${sidebarCollapsed ? 'w-10 h-10 p-1' : 'h-10 w-auto'} object-contain transition-all duration-300 shrink-0`}
-              />
+            <div className={`h-16 flex items-center border-b border-slate-200 shrink-0 transition-all duration-300 ${sidebarCollapsed ? 'lg:justify-center px-4 lg:px-0 justify-between' : 'justify-between lg:justify-start px-5'}`}>
+              <div className="flex items-center gap-2">
+                <img
+                  src={logoImg}
+                  alt="ITI Logo"
+                  className={`${sidebarCollapsed ? 'w-10 h-10 p-1' : 'h-10 w-auto'} object-contain transition-all duration-300 shrink-0`}
+                />
+              </div>
+              <button 
+                onClick={() => setMobileSidebarOpen(false)}
+                className="lg:hidden text-slate-400 hover:text-slate-600 p-1"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
 
             {/* Sidebar Navigation - Scrollable Area */}
@@ -1048,7 +1096,12 @@ function App() {
                   return (
                     <button
                       key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => {
+                        setActiveTab(tab.id)
+                        if (mobileSidebarOpen) {
+                          setMobileSidebarOpen(false)
+                        }
+                      }}
                       title={sidebarCollapsed ? tab.label : ''}
                       className={`w-full group flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all duration-200 rounded-[3px] border-l-[3px] ${sidebarCollapsed ? 'justify-center px-0 py-3 border-l-transparent' : 'px-3 py-2.5 text-left'
                         } ${isActive
@@ -1095,7 +1148,13 @@ function App() {
             <div className="flex items-center gap-3">
               {/* Hamburger Menu Toggle */}
               <button
-                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                onClick={() => {
+                  if (window.innerWidth < 1024) {
+                    setMobileSidebarOpen(true)
+                  } else {
+                    setSidebarCollapsed(!sidebarCollapsed)
+                  }
+                }}
                 title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
                 className="flex flex-col justify-center items-center w-9 h-9 rounded-full hover:bg-slate-100 transition-all duration-200 cursor-pointer gap-[5px] shrink-0 group"
               >
@@ -1124,6 +1183,74 @@ function App() {
               <div className="absolute right-3 flex items-center pointer-events-none">
                 <kbd className="h-4.5 min-w-[18px] inline-flex items-center justify-center text-[9px] font-bold font-mono text-slate-400 bg-white border border-slate-200 rounded px-1 shadow-2xs">K</kbd>
               </div>
+
+              {/* Dropdown Results */}
+              {searchResults && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setGlobalSearch('')}></div>
+                  <div className="absolute top-12 left-0 w-[400px] bg-white border border-slate-200 shadow-2xl rounded-xl z-50 overflow-hidden flex flex-col animate-fade-in-down">
+                    <div className="bg-slate-50 border-b border-slate-100 px-4 py-2 flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Search Results</span>
+                      <span className="text-[10px] bg-blue-100 text-blue-700 font-black px-2 py-0.5 rounded-full">{searchResults.total} matches</span>
+                    </div>
+                    
+                    <div className="max-h-[350px] overflow-y-auto p-2 space-y-3">
+                      {searchResults.total === 0 ? (
+                        <div className="py-8 text-center text-slate-400 text-xs font-bold">
+                          No results found for "{globalSearch}"
+                        </div>
+                      ) : (
+                        <>
+                          {searchResults.students.length > 0 && (
+                            <div>
+                              <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-2 mb-1">Students</div>
+                              {searchResults.students.map(s => (
+                                <button key={s.id} onClick={() => { setActiveTab('students'); setGlobalSearch(''); }} className="w-full text-left px-3 py-2 hover:bg-blue-50 rounded-lg flex justify-between items-center group transition-colors">
+                                  <div>
+                                    <div className="text-xs font-bold text-slate-700 group-hover:text-blue-700">{s.name}</div>
+                                    <div className="text-[10px] text-slate-400">{s.roll_no} • {s.course}</div>
+                                  </div>
+                                  <svg className="w-4 h-4 text-slate-300 group-hover:text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          
+                          {searchResults.trades.length > 0 && (
+                            <div>
+                              <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-2 mb-1">Trades / Courses</div>
+                              {searchResults.trades.map(t => (
+                                <button key={t.id} onClick={() => { setActiveTab('trades'); setGlobalSearch(''); }} className="w-full text-left px-3 py-2 hover:bg-indigo-50 rounded-lg flex justify-between items-center group transition-colors">
+                                  <div>
+                                    <div className="text-xs font-bold text-slate-700 group-hover:text-indigo-700">{t.name}</div>
+                                    <div className="text-[10px] text-slate-400">{t.code} • {t.duration} Year(s)</div>
+                                  </div>
+                                  <svg className="w-4 h-4 text-slate-300 group-hover:text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {searchResults.instructors.length > 0 && (
+                            <div>
+                              <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-2 mb-1">Instructors</div>
+                              {searchResults.instructors.map(i => (
+                                <button key={i.id} onClick={() => { setActiveTab('payroll'); setGlobalSearch(''); }} className="w-full text-left px-3 py-2 hover:bg-emerald-50 rounded-lg flex justify-between items-center group transition-colors">
+                                  <div>
+                                    <div className="text-xs font-bold text-slate-700 group-hover:text-emerald-700">{i.name}</div>
+                                    <div className="text-[10px] text-slate-400">{i.employee_id} • {i.department}</div>
+                                  </div>
+                                  <svg className="w-4 h-4 text-slate-300 group-hover:text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Right side: Tools, Notification, Profile */}
@@ -1252,7 +1379,7 @@ function App() {
           </header>
 
           {/* Tab Content Canvas */}
-          <div className="flex-grow p-5 overflow-y-auto">
+          <div className="flex-grow p-3 lg:p-5 overflow-y-auto">
             {renderActiveTab()}
           </div>
 
@@ -1261,7 +1388,7 @@ function App() {
       </div>
 
       {/* Footer */}
-      <footer className="h-10 bg-[#f8fafc] border-t border-slate-200/80 px-8 flex items-center justify-between text-[10px] text-slate-400 shrink-0">
+      <footer className="hidden md:flex h-10 bg-[#f8fafc] border-t border-slate-200/80 px-8 items-center justify-between text-[10px] text-slate-400 shrink-0">
         <span>&copy; 2026 ITI College. All rights reserved.</span>
         <span>Institutional Management Suite v1.0</span>
       </footer>

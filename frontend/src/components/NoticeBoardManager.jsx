@@ -16,9 +16,10 @@ export default function NoticeBoardManager({ notices, onAddNotice, onDeleteNotic
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [loading, setLoading] = useState(false)
 
-  // Sorting & Pagination
-  const [sortBy, setSortBy] = useState('title')
-  const [sortDirection, setSortDirection] = useState('asc')
+  const [sortBy, setSortBy] = useState('created_at')
+  const [sortDirection, setSortDirection] = useState('desc')
+  const [showMobileActions, setShowMobileActions] = useState(false)
+  const [showMobileFilters, setShowMobileFilters] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
@@ -118,16 +119,34 @@ export default function NoticeBoardManager({ notices, onAddNotice, onDeleteNotic
 
       {/* Top Action Bar */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-rose-600 to-pink-600 p-4.5 rounded-[8px] shadow-md transition-all duration-350 select-none">
-        <div className="flex flex-col">
-          <h3 className="text-sm font-black text-white uppercase tracking-wider">Notice Board & Circular Register</h3>
-          <p className="text-[10px] text-rose-100 font-bold opacity-85 mt-0.5">Post official circulars, event schedules, holiday notices, and urgent student or staff announcements</p>
+        
+        <div className="flex justify-between items-center w-full md:w-auto">
+          <div className="flex flex-col">
+            <h3 className="text-sm font-black text-white uppercase tracking-wider">Notice Board & Circular Register</h3>
+            <p className="text-[10px] text-rose-100 font-bold opacity-85 mt-0.5">Post official circulars, event schedules, holiday notices, and urgent student or staff announcements</p>
+          </div>
+
+          {/* Mobile Action Icons */}
+          <div className="flex md:hidden items-center gap-2">
+            <button 
+              onClick={() => setShowFormModal(true)}
+              className="w-8 h-8 rounded-full bg-white text-rose-600 flex items-center justify-center shadow-md hover:bg-slate-50 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <button
-          onClick={() => setShowFormModal(true)}
-          className="px-5 py-2.5 text-xs font-black bg-white hover:bg-slate-100 text-rose-700 hover:text-pink-800 rounded-[6px] flex items-center gap-2 cursor-pointer uppercase tracking-wider w-full sm:w-auto justify-center shadow-md hover:scale-[1.02] active:scale-95 transition-all duration-150 whitespace-nowrap"
-        >
-          Post New Notice
-        </button>
+
+        <div className="hidden md:flex flex-col md:flex-row gap-3 items-center w-full md:w-auto md:justify-end animate-fade-in">
+          <button
+            onClick={() => setShowFormModal(true)}
+            className="px-5 py-2.5 text-xs font-black bg-white hover:bg-slate-100 text-rose-700 hover:text-pink-800 rounded-[6px] flex items-center gap-2 cursor-pointer uppercase tracking-wider justify-center shadow-md hover:scale-[1.02] active:scale-95 transition-all duration-150 whitespace-nowrap"
+          >
+            Post New Notice
+          </button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -187,7 +206,7 @@ export default function NoticeBoardManager({ notices, onAddNotice, onDeleteNotic
       <div className="bg-white border border-slate-200 rounded-[10px] shadow-sm flex flex-col justify-between overflow-hidden">
         <div>
           <div className="p-5 border-b border-slate-100 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex justify-between items-center w-full md:w-auto">
               <div className="flex items-center gap-2">
                 <span className="w-1 h-3.5 bg-rose-600 rounded-full"></span>
                 <div>
@@ -195,11 +214,24 @@ export default function NoticeBoardManager({ notices, onAddNotice, onDeleteNotic
                   <p className="text-[10px] text-slate-405 mt-0.5">Manage official notifications, events and meeting alerts for students and staff</p>
                 </div>
               </div>
-              <div className="text-[10px] font-bold text-slate-500 font-mono bg-slate-50 border border-slate-150 px-3 py-1.5 rounded-[8px] shrink-0 w-fit">
+
+              {/* Mobile Action Icons */}
+              <div className="flex sm:hidden items-center gap-2">
+                <button 
+                  onClick={() => setShowMobileFilters(!showMobileFilters)}
+                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="hidden sm:block text-[10px] font-bold text-slate-500 font-mono bg-slate-50 border border-slate-150 px-3 py-1.5 rounded-[8px] shrink-0 w-fit">
                 Showing {startIndex + 1}–{endIndex} of {totalItemsCount} Records
               </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+            <div className={`${showMobileFilters ? 'flex' : 'hidden'} sm:flex flex-col sm:flex-row gap-3 pt-1 animate-fade-in`}>
               <div className="relative flex-1">
                 <input
                   type="text"
@@ -321,7 +353,7 @@ export default function NoticeBoardManager({ notices, onAddNotice, onDeleteNotic
 
         {/* Pagination Footer */}
         {totalItemsCount > 0 && (
-          <div className="bg-slate-50 px-6 py-2.5 border-t border-slate-150 flex flex-col sm:flex-row justify-between items-center gap-4 select-none shrink-0">
+          <div className="bg-slate-50 px-6 py-2.5 border-t border-slate-150 flex flex-row justify-between items-center gap-2 select-none shrink-0">
             <span className="text-xs text-slate-555 font-bold">
               Showing <span className="font-extrabold text-slate-800">{startIndex + 1}</span> to <span className="font-extrabold text-slate-800">{endIndex}</span> of <span className="font-extrabold text-slate-800">{totalItemsCount}</span> records
             </span>
@@ -466,3 +498,4 @@ export default function NoticeBoardManager({ notices, onAddNotice, onDeleteNotic
     </div>
   )
 }
+
